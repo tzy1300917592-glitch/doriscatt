@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DORIS | 艺术与神秘学 Mobile V33</title>
+    <script src="https://cdn.bootcdn.net/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 引入现代无衬线字体：Montserrat (英文) 和 Noto Sans SC (中文黑体) */
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@100;300;400;700;900&family=Noto+Sans+SC:wght@300;400;500;700;900&family=Space+Mono&display=swap');
+
+        :root {
+            --m-green: #00FF41;
+            --m-gold: #D4AF37;
+            --bg-deep: #010101;
+            --glass: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(0, 255, 65, 0.15);
+        }
+
+        body {
+            background-color: var(--bg-deep);
+            color: #d1d5db;
+            font-family: 'Noto Sans SC', 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* RTL (从右到左) 排版适配 */
+        html[dir="rtl"] { text-align: right; }
+        html[dir="rtl"] .nav-container { direction: rtl; }
+        html[dir="rtl"] .border-l-4 { border-left: none; border-right: 4px solid; }
+        
+        /* 高级感标题与极简美学 */
+        .modern-title { 
+            font-family: 'Montserrat', 'Noto Sans SC', sans-serif; 
+            letter-spacing: 0.05em;
+        }
+        .data-mono { font-family: 'Space Mono', monospace; }
+
+        /* 移动端矩阵底噪 */
+        #matrix-canvas {
+            position: fixed; top: 0; left: 0; z-index: -1; opacity: 0.04;
+        }
+
+        .glass-card {
+            background: var(--glass);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid var(--glass-border);
+            border-radius: 4px;
+        }
+
+        .img-mask {
+            position: relative;
+            overflow: hidden;
+            background: #000;
+            border-radius: 2px;
+        }
+        .img-mask img {
+            transition: transform 1s ease;
+            filter: brightness(0.7) contrast(1.1);
+        }
+
+        nav {
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            z-index: 1000;
+        }
+        
+        .nav-container {
+            overflow-x: auto;
+            white-space: nowrap;
+            -webkit-overflow-scrolling: touch;
+            padding-bottom: 4px; 
+        }
+
+        .nav-link {
+            font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.4); padding: 8px 0;
+            transition: 0.3s; font-weight: 500;
+            display: inline-block;
+        }
+        .nav-link.active { color: var(--m-green); border-bottom: 2px solid var(--m-green); font-weight: 700; }
+
+        .btn-portal {
+            padding: 14px 0; width: 100%; color: var(--m-green);
+            text-transform: uppercase; letter-spacing: 0.2em; font-weight: 700;
+            font-size: 0.8rem; border: 1px solid var(--m-green);
+            background: transparent; text-align: center;
+            display: block; transition: 0.3s;
+        }
+        .btn-portal:active { background: var(--m-green); color: #000; }
+
+        .annotation {
+            color: var(--m-gold); font-size: 9px; letter-spacing: 2px;
+            text-transform: uppercase; opacity: 0.8; margin-bottom: 10px;
+            display: block; font-weight: 700;
+        }
+
+        .page-node { transition: opacity 0.5s ease; animation: fadeIn 0.5s ease; }
+        .node-hidden { display: none; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .image-overlay {
+            position: absolute; inset: 0;
+            background: linear-gradient(to bottom, transparent 50%, rgba(0,0,0,0.8));
+            pointer-events: none;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; height: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(255,255,255,0.02); }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(0, 255, 65, 0.3); border-radius: 4px; }
+        
+        ::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="antialiased">
+
+    <canvas id="matrix-canvas"></canvas>
+
+    <!-- 移动端引导屏 -->
+    <div id="boot-screen" class="fixed inset-0 z-[10000] bg-[#000] flex flex-col items-center justify-center p-8 transition-opacity duration-700">
+        <div class="text-center space-y-12 w-full">
+            
+            <!-- 高级感品牌 Logo 模块 -->
+            <div class="flex flex-col items-center justify-center space-y-4">
+                <div class="flex items-center justify-center space-x-4 mb-2">
+                    <!-- 同心圆星轨标识 -->
+                    <div class="w-12 h-12 border border-white/20 rounded-full flex items-center justify-center relative">
+                        <div class="w-8 h-8 border border-white/40 rounded-full flex items-center justify-center animate-[spin_10s_linear_infinite]">
+                            <div class="absolute top-1/2 left-0 w-1.5 h-1.5 bg-[#00FF41] rounded-full shadow-[0_0_10px_#00ff41]"></div>
+                        </div>
+                        <div class="absolute w-2 h-2 bg-white rounded-full"></div>
+                    </div>
+                    <h1 class="modern-title text-6xl font-light tracking-[0.2em] text-white">DORIS</h1>
+                </div>
+                <h2 class="modern-title text-sm font-light tracking-[0.6em] text-[#00FF41] uppercase uppercase" id="boot-subtitle">艺术与神秘学</h2>
+            </div>
+            
+            <div class="space-y-6 mt-8">
+                <p class="data-mono opacity-30 text-[9px] tracking-[0.3em] uppercase">Mobile Archive Access</p>
+                <!-- 5种语言切换区 -->
+                <div class="flex flex-wrap justify-center gap-2 border border-white/10 rounded-full px-5 py-2 inline-flex mx-auto custom-scrollbar">
+                    <button onclick="setLanguage('zh'); document.getElementById('start-btn').click()" class="text-[11px] text-white/50 hover:text-green-400 transition font-bold px-1">简</button>
+                    <span class="text-white/20">|</span>
+                    <button onclick="setLanguage('tw'); document.getElementById('start-btn').click()" class="text-[11px] text-white/50 hover:text-green-400 transition font-bold px-1">繁</button>
+                    <span class="text-white/20">|</span>
+                    <button onclick="setLanguage('en'); document.getElementById('start-btn').click()" class="text-[11px] text-white/50 hover:text-green-400 transition font-bold px-1">EN</button>
+                    <span class="text-white/20">|</span>
+                    <button onclick="setLanguage('ja'); document.getElementById('start-btn').click()" class="text-[11px] text-white/50 hover:text-green-400 transition font-bold px-1">日</button>
+                    <span class="text-white/20">|</span>
+                    <button onclick="setLanguage('ar'); document.getElementById('start-btn').click()" class="text-[11px] text-white/50 hover:text-green-400 transition font-bold px-1">AR</button>
+                </div>
+            </div>
+            <div id="boot-log" class="text-[8px] data-mono opacity-20 h-16 overflow-hidden text-center leading-loose"></div>
+            <button id="start-btn" class="hidden btn-portal">初始化接入</button>
+        </div>
+    </div>
+
+    <!-- 顶部固定导航 -->
+    <nav class="fixed top-0 w-full px-4 py-3 flex flex-col space-y-3 bg-[#010101]/90">
+        <div class="flex justify-between items-center px-2">
+            <!-- 导航栏高级 Logo -->
+            <div class="flex items-center space-x-2 cursor-pointer" onclick="switchPage('monroe')">
+                <div class="w-4 h-4 border border-green-500/50 rounded-full flex items-center justify-center">
+                    <div class="w-1.5 h-1.5 bg-green-400 rounded-full"></div>
+                </div>
+                <span class="modern-title text-xl font-light tracking-[0.2em] text-white">DORIS</span>
+            </div>
+            
+            <!-- 导航栏右上角迷你语言切换器 -->
+            <div class="flex items-center space-x-2 data-mono text-[9px] border border-white/20 rounded px-2 py-1 bg-black/50 custom-scrollbar overflow-x-auto max-w-[120px]">
+                <button onclick="setLanguage('zh')" class="lang-btn text-white/40 hover:text-green-400" data-lang="zh">ZH</button>
+                <button onclick="setLanguage('tw')" class="lang-btn text-white/40 hover:text-green-400" data-lang="tw">TW</button>
+                <button onclick="setLanguage('en')" class="lang-btn text-white/40 hover:text-green-400" data-lang="en">EN</button>
+                <button onclick="setLanguage('ja')" class="lang-btn text-white/40 hover:text-green-400" data-lang="ja">JA</button>
+                <button onclick="setLanguage('ar')" class="lang-btn text-white/40 hover:text-green-400" data-lang="ar">AR</button>
+            </div>
+        </div>
+        <!-- 横向滚动导航菜单 -->
+        <div class="nav-container flex gap-6 px-2">
+            <button onclick="switchPage('monroe')" id="nav-monroe" class="nav-link active">门罗研究所</button>
+            <button onclick="switchPage('art')" id="nav-art" class="nav-link">艺术与神秘学</button>
+            <button onclick="switchPage('shop')" id="nav-shop" class="nav-link">灵性店铺</button>
+            <button onclick="switchPage('about')" id="nav-about" class="nav-link">关于</button>
+        </div>
+    </nav>
+
+    <div id="stage-nexus">
+        
+        <!-- ================= SECTION 1: 门罗研究所 ================= -->
+        <main id="node-monroe" class="page-node px-6 pt-32 pb-20 space-y-24">
+            
+            <header class="text-center space-y-8">
+                <span class="annotation">// Monroe Institute</span>
+                <h1 id="main-title" class="modern-title text-4xl font-light leading-tight text-white">意识探索前沿</h1>
+                <div class="img-mask aspect-[16/9] shadow-xl mt-6">
+                    <img src="https://images.unsplash.com/photo-1462331940025-496dfbfc7564?q=80&w=1200&auto=format&fit=crop" alt="Universe" class="w-full h-full object-cover">
+                    <div class="image-overlay"></div>
+                </div>
+            </header>
+
+            <!-- 门罗档案 -->
+            <section class="space-y-8">
+                <div class="space-y-2">
+                    <span class="annotation">Subject // 01_MONROE</span>
+                    <h2 id="bio-header" class="modern-title text-3xl text-white font-light">罗伯特·门罗</h2>
+                </div>
+                <div class="glass-card p-6 space-y-6 border-l-2 border-white/20">
+                    <p id="bio-content" class="text-sm leading-relaxed text-gray-300 font-light">
+                        作为人类意识探索领域的现代先驱，罗伯特·门罗在1958年经历了自发的“出体经验”。他通过科学的方式记录了意识如何脱离物理定律，并开发出 Hemi-Sync 技术。他的研究深刻改变了人类对意识本质的认知。
+                    </p>
+                    <div class="img-mask aspect-video border border-white/10">
+                        <img src="https://images.unsplash.com/photo-1507679799987-c73779587ccf?q=80&w=1000&auto=format&fit=crop" alt="Pioneer" class="w-full h-full object-cover">
+                    </div>
+                    <button id="btn-audio-bio" onclick="speakText('bio-content')" class="btn-portal">点击语音播报</button>
+
+                    <!-- 三本著作 -->
+                    <div class="mt-6 space-y-4 border-t border-white/10 pt-6">
+                        <h3 id="books-header" class="modern-title text-xl text-white font-bold mb-4">核心著作档案</h3>
+                        
+                        <div class="flex gap-4 items-center">
+                            <div class="w-1/3 shrink-0"><img src="https://images.unsplash.com/photo-1532012197267-da84d127e765?q=80&w=400&auto=format&fit=crop" class="rounded object-cover aspect-[2/3] filter grayscale-[0.3]"></div>
+                            <div>
+                                <h4 id="book1-title" class="text-sm font-bold text-white mb-1">《出体之旅》</h4>
+                                <p class="text-[9px] text-green-500 data-mono mb-2 border-b border-white/10 pb-1 inline-block">Journeys Out of the Body (1971)</p>
+                                <p id="book1-desc" class="text-xs text-gray-400 leading-snug">记录了他最初的自发出体经验，为无形界探索奠定了科学观察基础。</p>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-4 items-center">
+                            <div class="w-1/3 shrink-0"><img src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=400&auto=format&fit=crop" class="rounded object-cover aspect-[2/3] filter grayscale-[0.3]"></div>
+                            <div>
+                                <h4 id="book2-title" class="text-sm font-bold text-white mb-1">《远途》</h4>
+                                <p class="text-[9px] text-green-500 data-mono mb-2 border-b border-white/10 pb-1 inline-block">Far Journeys (1985)</p>
+                                <p id="book2-desc" class="text-xs text-gray-400 leading-snug">深入探讨了焦点系统（Focus Levels），揭示了人类死后世界的结构与维度。</p>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-4 items-center">
+                            <div class="w-1/3 shrink-0"><img src="https://images.unsplash.com/photo-1534447677768-be436bb09401?q=80&w=400&auto=format&fit=crop" class="rounded object-cover aspect-[2/3] filter grayscale-[0.3]"></div>
+                            <div>
+                                <h4 id="book3-title" class="text-sm font-bold text-white mb-1">《终极之旅》</h4>
+                                <p class="text-[9px] text-green-500 data-mono mb-2 border-b border-white/10 pb-1 inline-block">Ultimate Journey (1994)</p>
+                                <p id="book3-desc" class="text-xs text-gray-400 leading-snug">门罗晚年的集大成之作，寻找人类灵魂的最终归宿与宇宙的终极奥秘。</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- CIA 官方外链直达 -->
+            <section class="space-y-4">
+                <div class="space-y-2">
+                    <span class="annotation">Declassified // CIA GATEWAY PDF</span>
+                    <h2 id="cia-header" class="modern-title text-2xl text-white font-light">CIA星门计划解密档案</h2>
+                    <p id="cia-desc" class="text-xs text-gray-400">查阅 1983 年美国中情局关于门罗研究所“门户计划”的官方评估报告。</p>
+                </div>
+                
+                <div class="glass-card p-6 flex flex-col items-center justify-center space-y-4 text-center cursor-pointer hover:bg-white/5 transition border border-green-500/20" onclick="window.open('https://www.cia.gov/readingroom/docs/cia-rdp96-00788r001700210023-7.pdf', '_blank')">
+                    <div class="w-12 h-12 rounded-full bg-black flex items-center justify-center border border-white/20 mb-2">
+                        <svg class="w-6 h-6 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                    </div>
+                    <div>
+                        <h3 id="cia-btn-title" class="modern-title text-xl text-white font-bold mb-1">前往 CIA.gov 查阅原件</h3>
+                        <p id="cia-btn-desc" class="text-xs text-gray-400">点击跳转至美国中央情报局（CIA）官方电子阅览室获取完整版 PDF。</p>
+                    </div>
+                    <span class="text-[10px] text-green-500 data-mono border border-green-500/30 px-3 py-1 rounded">EXTERNAL LINK ➔</span>
+                </div>
+            </section>
+
+            <!-- 推荐视频：DORIS艺术与神秘学 -->
+            <section class="space-y-4">
+                <div class="space-y-2">
+                    <span class="annotation">Signal // DORIS_CHANNEL</span>
+                    <h2 id="video-header" class="modern-title text-2xl text-white font-light">观测者频段</h2>
+                </div>
+                <!-- 点击卡片跳转抖音 -->
+                <div class="glass-card p-4 relative group cursor-pointer overflow-hidden border border-white/10 hover:border-green-500/50 transition" onclick="window.open('https://v.douyin.com/TQvGTp7g508/', '_blank')">
+                    <div class="absolute inset-0 bg-black/40 flex items-center justify-center z-10 transition group-hover:bg-black/20">
+                        <div class="w-14 h-14 rounded-full bg-black/50 border border-green-500/50 flex items-center justify-center backdrop-blur-md pl-1">
+                            <svg class="w-6 h-6 text-green-400" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        </div>
+                    </div>
+                    <img src="https://images.unsplash.com/photo-1614729939124-032f0b56c9ce?q=80&w=800&auto=format&fit=crop" alt="Video Thumbnail" class="w-full aspect-video object-cover filter brightness-75 rounded">
+                    <div class="mt-4 space-y-1 relative z-20 pointer-events-none">
+                        <h3 id="video-title" class="text-sm font-bold text-white leading-tight">颠覆！CIA隐瞒50年：“灵魂出窍”竟有科学教程？</h3>
+                        <p id="video-desc" class="text-[10px] text-green-500 data-mono mt-2">@DORIS艺术与神秘学 · 点击打开抖音播放</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 观测者讨论区 -->
+            <section class="space-y-4">
+                <div class="space-y-2">
+                    <span class="annotation">Network // FORUM</span>
+                    <h2 id="forum-header" class="modern-title text-2xl text-white font-light">观测者讨论区</h2>
+                </div>
+                <div class="glass-card p-5">
+                    <div id="comment-list" class="space-y-4 mb-6 max-h-64 overflow-y-auto pr-2 custom-scrollbar">
+                        <!-- 预设评论 -->
+                        <div class="border-b border-white/10 pb-3">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="data-mono text-green-500 text-[10px]">USER_8921</span>
+                                <span class="text-[8px] text-gray-500">2小时前</span>
+                            </div>
+                            <p id="comment-1" class="text-xs text-gray-300">昨天尝试了Focus 10的音频，真的感觉身体睡着了但意识异常清醒！</p>
+                        </div>
+                        <div class="border-b border-white/10 pb-3">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="data-mono text-green-500 text-[10px]">USER_4099</span>
+                                <span class="text-[8px] text-gray-500">5小时前</span>
+                            </div>
+                            <p id="comment-2" class="text-xs text-gray-300">刚看完上面的CIA原版文档，第一页的保护语太关键了...</p>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-3">
+                        <textarea id="new-comment" class="w-full bg-white/5 border border-white/20 p-3 text-white text-xs rounded focus:border-green-500 focus:outline-none transition" rows="3" placeholder="留下你的观测记录或体验..."></textarea>
+                        <button id="btn-submit" onclick="addComment()" class="btn-portal text-xs py-3">提交记录</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 共振调谐 -->
+            <section class="space-y-8 border-t border-white/10 pt-10">
+                <div class="space-y-2">
+                    <span class="annotation">// Neural Sync</span>
+                    <h2 id="sync-header" class="modern-title text-3xl text-white font-light">共振调谐</h2>
+                </div>
+                <div class="glass-card p-8 space-y-8 text-center">
+                    <div class="flex justify-between items-end data-mono mb-4 border-b border-white/10 pb-2">
+                        <span class="text-[9px] opacity-30">SYNC_LEVEL</span>
+                        <span id="sync-val" class="text-green-500 font-bold text-4xl">0%</span>
+                    </div>
+                    <input type="range" id="sync-slider" min="0" max="100" value="0" class="w-full h-1 bg-gray-800 rounded-lg appearance-none accent-green-500">
+                    <div class="h-40 w-full mt-6">
+                        <canvas id="syncChart"></canvas>
+                    </div>
+                    
+                    <p id="sync-desc" class="text-[11px] text-gray-400 mt-6 text-left leading-relaxed bg-white/5 p-4 rounded border-l-2 border-green-500">
+                        <strong class="text-white data-mono">// 机制说明：</strong><br>
+                        共振调谐（Hemi-Sync）是由门罗研究所开发的一种获得专利的听觉技术。当左右耳分别接收到特定频率的纯音时，大脑为整合这种频率差，会自动生成第三种“双脑同步”电信号。<br><br>
+                        <span class="text-green-500 font-bold">请戴上耳机，滑动上方推杆感受频率的干涉现象。</span>
+                    </p>
+                </div>
+            </section>
+
+            <!-- 阿卡西接口 (免密钥) -->
+            <section class="space-y-8 border-t border-white/10 pt-10">
+                <div class="space-y-2">
+                    <span class="annotation">Interface // 04_ORACLE</span>
+                    <h2 id="ai-header" class="modern-title text-3xl text-white font-light">阿卡西接口</h2>
+                </div>
+                <div class="glass-card p-6 space-y-8">
+                    <div class="img-mask aspect-video border border-green-500/20">
+                        <img src="https://images.unsplash.com/photo-1519681393784-d120267933ba?q=80&w=1000&auto=format&fit=crop" alt="Oracle" class="w-full h-full object-cover opacity-60">
+                        <div class="image-overlay"></div>
+                    </div>
+                    <p id="ai-desc" class="text-[11px] leading-relaxed text-gray-400">
+                        阿卡西记录被理解为“全息纠缠场”。通过调调整大脑相干度，实现相位移动检索数据。已免除外部密钥验证，您可以直接提取数据。
+                    </p>
+                    
+                    <textarea id="ai-input" class="w-full h-32 bg-black/50 border border-green-500/30 p-4 text-white text-sm focus:border-green-500 focus:outline-none transition-colors rounded" placeholder="输入您的灵魂提问..."></textarea>
+                    <button onclick="askOracle()" id="ai-btn" class="btn-portal">执行数据提取</button>
+
+                    <div id="ai-response-container" class="min-h-[150px] border-t border-white/10 pt-6 relative">
+                        <div id="ai-loading" class="hidden flex flex-col items-center py-6 space-y-4">
+                            <div class="w-8 h-8 border-2 border-green-500 border-t-transparent rounded-full animate-spin"></div>
+                            <span class="data-mono text-[9px] text-green-500 animate-pulse uppercase">Syncing Oracle...</span>
+                        </div>
+                        <div id="ai-output" class="text-sm text-gray-300 leading-relaxed text-center">
+                            [ 等待指令 ]
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- ================= SECTION 2: 艺术与神秘学 ================= -->
+        <main id="node-art" class="page-node node-hidden px-6 pt-32 pb-20 space-y-16 min-h-screen">
+            <header class="text-center space-y-4">
+                <span class="annotation">// Art & Occult</span>
+                <h1 id="art-header" class="modern-title text-4xl font-light text-white">艺术与神秘学</h1>
+            </header>
+
+            <div class="img-mask aspect-square shadow-2xl rounded-full max-w-[280px] mx-auto opacity-80 border border-white/10">
+                <img src="https://images.unsplash.com/photo-1516339901601-2e1b62dc0c45?q=80&w=800&auto=format&fit=crop" alt="Mystic Art" class="w-full h-full object-cover">
+            </div>
+
+            <div class="glass-card p-10 text-center relative overflow-hidden">
+                <div class="absolute -top-10 -right-10 w-32 h-32 bg-green-500/20 rounded-full blur-3xl"></div>
+                <div class="absolute -bottom-10 -left-10 w-32 h-32 bg-purple-500/20 rounded-full blur-3xl"></div>
+                
+                <p id="art-content" class="text-base leading-loose text-gray-200 font-light tracking-wide relative z-10">
+                    这里即将开启有趣的艺术与神秘学视频内容，集结了DORIS的心血，敬请期待...
+                </p>
+                <div class="mt-8 flex justify-center space-x-2 opacity-50 relative z-10">
+                    <div class="w-2 h-2 bg-green-500 rounded-full animate-bounce" style="animation-delay: 0s"></div>
+                    <div class="w-2 h-2 bg-green-500 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+                    <div class="w-2 h-2 bg-green-500 rounded-full animate-bounce" style="animation-delay: 0.4s"></div>
+                </div>
+            </div>
+        </main>
+
+        <!-- ================= SECTION 3: 灵性店铺 ================= -->
+        <main id="node-shop" class="page-node node-hidden px-6 pt-32 pb-20 space-y-12 min-h-screen">
+            <header class="text-center space-y-4">
+                <span class="annotation">// Spiritual Bazaar</span>
+                <h1 id="shop-header" class="modern-title text-4xl font-light text-white">灵性店铺</h1>
+                <p class="text-[10px] data-mono opacity-40 uppercase tracking-widest text-gold-500">Energy Exchange Portal</p>
+            </header>
+
+            <div class="space-y-6">
+                <!-- 课程分支 -->
+                <div class="glass-card overflow-hidden group">
+                    <div class="h-32 relative overflow-hidden border-b border-green-500/30">
+                        <img src="https://images.unsplash.com/photo-1506126613408-eca07ce68773?q=80&w=800&auto=format&fit=crop" class="w-full h-full object-cover opacity-50 transition duration-700 group-hover:scale-110 group-hover:opacity-70" alt="Courses">
+                        <div class="absolute inset-0 bg-gradient-to-t from-black to-transparent"></div>
+                        <h3 id="shop-course-title" class="absolute bottom-4 left-6 modern-title text-2xl text-white font-bold tracking-wider">付费疗愈课程</h3>
+                    </div>
+                    <div class="p-6 bg-black/40 border-l-4 border-green-500">
+                        <!-- 保留介绍 -->
+                        <p id="shop-course-desc" class="text-sm text-gray-400 leading-relaxed mb-6">深层潜意识清理、高我链接指导与频率扬升实操体系。提供一对一能量场清理与专属定制的冥想课程。</p>
+                        <!-- 底部替换为敬请期待 -->
+                        <div class="w-full py-3 bg-white/5 text-center rounded border border-white/10">
+                            <span class="text-xs text-green-400 font-bold tracking-widest animate-pulse shop-coming-soon">正在陆续上线中敬请期待...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 周边分支 -->
+                <div class="glass-card overflow-hidden group">
+                    <div class="h-32 relative overflow-hidden border-b border-gold-500/30">
+                        <img src="https://images.unsplash.com/photo-1606923829579-0cb981a83e2e?q=80&w=800&auto=format&fit=crop" class="w-full h-full object-cover opacity-50 transition duration-700 group-hover:scale-110 group-hover:opacity-70" alt="Merch">
+                        <div class="absolute inset-0 bg-gradient-to-t from-black to-transparent"></div>
+                        <h3 id="shop-merch-title" class="absolute bottom-4 left-6 modern-title text-2xl text-white font-bold tracking-wider">实体艺术周边</h3>
+                    </div>
+                    <div class="p-6 bg-black/40 border-l-4 border-gold-500">
+                        <p id="shop-merch-desc" class="text-sm text-gray-400 leading-relaxed mb-6">融合了神秘学符文的艺术画作衍生品、高频能量水晶阵列，以及手工调制的灵性祭坛用品。</p>
+                        <div class="w-full py-3 bg-white/5 text-center rounded border border-white/10">
+                            <span class="text-xs text-gold-400 font-bold tracking-widest animate-pulse shop-coming-soon">正在陆续上线中敬请期待...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 资料分支 -->
+                <div class="glass-card overflow-hidden group">
+                    <div class="h-32 relative overflow-hidden border-b border-blue-500/30">
+                        <img src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=800&auto=format&fit=crop" class="w-full h-full object-cover opacity-50 transition duration-700 group-hover:scale-110 group-hover:opacity-70" alt="Data">
+                        <div class="absolute inset-0 bg-gradient-to-t from-black to-transparent"></div>
+                        <h3 id="shop-data-title" class="absolute bottom-4 left-6 modern-title text-2xl text-white font-bold tracking-wider">机密资料与信息</h3>
+                    </div>
+                    <div class="p-6 bg-black/40 border-l-4 border-blue-500">
+                        <p id="shop-data-desc" class="text-sm text-gray-400 leading-relaxed mb-6">未公开的阿卡西高维阅读记录、星际种子觉醒手册及高级显化法则音频资料库。</p>
+                        <div class="w-full py-3 bg-white/5 text-center rounded border border-white/10">
+                            <span class="text-xs text-blue-400 font-bold tracking-widest animate-pulse shop-coming-soon">正在陆续上线中敬请期待...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- ================= SECTION 4: 关于 ================= -->
+        <main id="node-about" class="page-node node-hidden px-6 pt-32 pb-20 space-y-16">
+            
+            <header class="text-center space-y-4">
+                <span class="annotation">// Archive Architect</span>
+                <h1 id="about-header" class="modern-title text-5xl font-light text-white">关于创始人</h1>
+                <p class="text-[10px] data-mono opacity-30 uppercase tracking-widest">Guardian of the Digital Gnosis</p>
+            </header>
+
+            <div class="img-mask aspect-[3/4] shadow-2xl border border-white/10 p-1 bg-black">
+                <img src="https://images.unsplash.com/photo-1518531933037-91b2f5f229cc?q=80&w=1000&auto=format&fit=crop" alt="Founder" class="w-full h-full object-cover" style="object-position: top;">
+                <div class="image-overlay"></div>
+            </div>
+
+            <div class="glass-card p-8 space-y-8 border-t border-white/20">
+                <div class="space-y-2 border-b border-white/10 pb-4">
+                    <span class="annotation">Origin Narrative // 00_DORIS</span>
+                    <h2 id="founder-header" class="modern-title text-3xl text-white font-light">从物质到灵魂</h2>
+                </div>
+                <p id="founder-content" class="text-base leading-relaxed text-gray-300 font-light">
+                    DORIS，一名出生于中国的00后女性，曾是一名坚定的唯物主义者。由于经历了一系列如“鬼压床”等无法用常规科学解释的神秘体验，她的世界观发生了彻底坍塌与重构。从那一刻起，她转变为一名深度的灵魂修行者。
+                    <br><br>
+                    对艺术、灵魂本质与神秘学的无限热爱，促使她创建了这一名为“DORIS”的个人全息终端。这是一个会不断更新资料的灵性艺术与神秘学在线资料库。
+                </p>
+                <button id="btn-audio-founder" onclick="speakText('founder-content')" class="btn-portal">收听语音介绍</button>
+            </div>
+
+            <div class="glass-card p-6 data-mono text-[10px] space-y-4 bg-[#0a0a0a]">
+                <div class="flex justify-between border-b border-white/10 pb-2"><span>BRAND</span><span class="text-white font-bold text-[12px]">DORIS</span></div>
+                <div class="flex justify-between border-b border-white/10 pb-2"><span>DOUYIN</span><span class="text-green-500 font-bold">DORIS艺术与神秘学</span></div>
+                <div class="flex justify-between border-b border-white/10 pb-2"><span>ORIGIN</span><span class="text-white">CHINA_00s</span></div>
+                <div class="flex justify-between border-b border-white/10 pb-2"><span>STATUS</span><span class="text-green-500 animate-pulse font-bold">AWAKENED</span></div>
+                <div class="flex justify-between"><span>PASSION</span><span class="text-white">ART & OCCULT</span></div>
+            </div>
+        </main>
+
+    </div>
+
+    <footer class="py-20 text-center border-t border-white/5 space-y-6 bg-black/50">
+        <div class="modern-title text-4xl font-light tracking-[0.4em] opacity-20 text-white">DORIS</div>
+        <div class="data-mono text-[8px] opacity-30 uppercase tracking-[2px]">
+            © 2026 spiritual archive // v33.0 mobile
+        </div>
+    </footer>
+
+    <script>
+        // AI 环境变量设置 (免除用户端输入逻辑)
+        const apiKey = ""; 
+        let currentLang = 'zh';
+        let audioCtx, masterGain;
+        let baseOsc1, baseOsc2, leftOsc, rightOsc;
+        let syncChart;
+        let audioInitialized = false;
+
+        // 多国语言全量配置字典 (含新增阿拉伯语)
+        const i18n = {
+            zh: {
+                bootSubtitle: "艺术与神秘学", navMonroe: "门罗研究所", navArt: "艺术与神秘学", navShop: "灵性店铺", navAbout: "关于",
+                mainTitle: "意识探索前沿", bioHeader: "罗伯特·门罗", 
+                bioContent: "作为人类意识探索领域的现代先驱，罗伯特·门罗在1958年经历了自发的“出体经验”。他通过科学的方式记录了意识如何脱离物理定律，并开发出 Hemi-Sync 技术。",
+                booksHeader: "核心著作档案", book1Title: "《出体之旅》", book1Desc: "记录了他最初的自发出体经验，为无形界探索奠定了科学观察基础。",
+                book2Title: "《远途》", book2Desc: "深入探讨了焦点系统，揭示了人类死后世界的结构与维度。",
+                book3Title: "《终极之旅》", book3Desc: "门罗晚年的集大成之作，寻找人类灵魂的最终归宿与宇宙的终极奥秘。",
+                ciaHeader: "CIA星门计划解密档案", ciaDesc: "查阅1983年美国中情局关于门罗研究所“门户计划”的官方评估报告。",
+                ciaBtnTitle: "前往 CIA.gov 查阅原件", ciaBtnDesc: "点击跳转至美国中央情报局（CIA）官方电子阅览室获取完整版 PDF。",
+                videoHeader: "观测者频段", videoTitle: "颠覆！CIA隐瞒50年：“灵魂出窍”竟有科学教程？", videoDesc: "@DORIS艺术与神秘学 · 点击打开抖音播放",
+                forumHeader: "观测者讨论区", btnSubmit: "提交记录", comment1: "昨天尝试了Focus 10的音频，真的感觉身体睡着了但意识异常清醒！", comment2: "刚看完上面的CIA原版文档，第一页的保护语太关键了...",
+                syncHeader: "共振调谐", aiHeader: "阿卡西接口", aiBtn: "执行数据提取", waitInput: "[ 等待指令 ]", aiDesc: "阿卡西记录被理解为“全息纠缠场”。通过调调整大脑相干度，实现相位移动检索数据。已免除外部密钥验证，您可以直接提取数据。",
+                artHeader: "艺术与神秘学", artContent: "这里即将开启有趣的艺术与神秘学视频内容，集结了DORIS的心血，敬请期待...",
+                shopHeader: "灵性店铺", shopCourseTitle: "付费疗愈课程", shopCourseDesc: "深层潜意识清理、高我链接指导与频率扬升实操体系。提供一对一能量场清理与专属定制的冥想课程。",
+                shopMerchTitle: "实体艺术周边", shopMerchDesc: "融合了神秘学符文的艺术画作衍生品、高频能量水晶阵列，以及手工调制的灵性祭坛用品。",
+                shopDataTitle: "机密资料与信息", shopDataDesc: "未公开的阿卡西高维阅读记录、星际种子觉醒手册及高级显化法则音频资料库。",
+                shopComingSoon: "正在陆续上线中敬请期待...",
+                aboutHeader: "关于创始人", founderHeader: "从物质到灵魂",
+                founderContent: "DORIS，一名出生于中国的00后女性，曾是一名坚定的唯物主义者。由于经历了一系列如“鬼压床”等无法用常规科学解释的神秘体验，她的世界观发生了彻底坍塌与重构。从那一刻起，她转变为一名深度的灵魂修行者。\n\n对艺术、灵魂本质与神秘学的无限热爱，促使她创建了这一名为“DORIS”的个人全息终端。这是一个会不断更新资料的灵性艺术与神秘学在线资料库。",
+                btnAudioBio: "点击语音播报", btnAudioFounder: "收听语音介绍"
+            },
+            tw: {
+                bootSubtitle: "藝術與神祕學", navMonroe: "門羅研究所", navArt: "藝術與神祕學", navShop: "靈性店鋪", navAbout: "關於",
+                mainTitle: "意識探索前沿", bioHeader: "羅伯特·門羅", 
+                bioContent: "作為人類意識探索領域的現代先驅，羅伯特·門羅在1958年經歷了自發的“出體經驗”。他透過科學的方式記錄了意識如何脫離物理定律，並開發出 Hemi-Sync 技術。",
+                booksHeader: "核心著作檔案", book1Title: "《出體之旅》", book1Desc: "記錄了他最初的自發出體經驗，為無形界探索奠定了科學觀察基礎。",
+                book2Title: "《遠途》", book2Desc: "深入探討了焦點系統，揭示了人類死後世界的結構與維度。",
+                book3Title: "《終極之旅》", book3Desc: "門羅晚年的集大成之作，尋找人類靈魂的最終歸宿與宇宙的終極奧秘。",
+                ciaHeader: "CIA星門計畫解密檔案", ciaDesc: "查閱1983年美國中情局關於門羅研究所“門戶計畫”的官方評估報告。",
+                ciaBtnTitle: "前往 CIA.gov 查閱原件", ciaBtnDesc: "點擊跳轉至美國中央情報局（CIA）官方電子閱覽室獲取完整版 PDF。",
+                videoHeader: "觀測者頻段", videoTitle: "顛覆！CIA隱瞞50年：“靈魂出竅”竟有科學教程？", videoDesc: "@DORIS藝術與神秘學 · 點擊打開抖音播放",
+                forumHeader: "觀測者討論區", btnSubmit: "提交記錄", comment1: "昨天嘗試了Focus 10的音頻，真的感覺身體睡著了但意識異常清醒！", comment2: "剛看完上面的CIA原版文檔，第一頁的保護語太關鍵了...",
+                syncHeader: "共振調諧", aiHeader: "阿卡西接口", aiBtn: "執行數據提取", waitInput: "[ 等待指令 ]", aiDesc: "阿卡西記錄被理解為“全息糾纏場”。透過調整大腦相干度，實現相位移動檢索數據。已免除外部密鑰驗證，您可以直接提取數據。",
+                artHeader: "藝術與神祕學", artContent: "這裡即將開啟有趣的藝術與神祕學影片內容，集結了DORIS的心血，敬請期待...",
+                shopHeader: "靈性店鋪", shopCourseTitle: "付費療癒課程", shopCourseDesc: "深層潛意識清理、高我鏈接指導與頻率揚升實操體系。提供一對一能量場清理與專屬定制的冥想課程。",
+                shopMerchTitle: "實體藝術周邊", shopMerchDesc: "融合了神祕學符文的藝術畫作衍生品、高頻能量水晶陣列，以及手工調製的靈性祭壇用品。",
+                shopDataTitle: "機密資料與資訊", shopDataDesc: "未公開的阿卡西高維閱讀記錄、星際種子覺醒手冊及高級顯化法則音頻資料庫。",
+                shopComingSoon: "正在陸續上線中，敬請期待...",
+                aboutHeader: "關於創始人", founderHeader: "從物質到靈魂",
+                founderContent: "DORIS，一名出生於中國的00後女性，曾是一名堅定的唯物主義者。由於經歷了一系列如“鬼壓床”等無法用常規科學解釋的神秘體驗，她的世界觀發生了徹底坍塌與重構。從那一刻起，她轉變為一名深度的靈魂修行者。\n\n對藝術、靈魂本質與神祕學的無限熱愛，促使她創建了這一名為“DORIS”的個人全息終端。這是一個會不斷更新資料的靈性藝術與神祕學在線資料庫。",
+                btnAudioBio: "點擊語音播報", btnAudioFounder: "收聽語音介紹"
+            },
+            en: {
+                bootSubtitle: "Art & Occult", navMonroe: "Monroe Inst.", navArt: "Art & Occult", navShop: "Spirit Shop", navAbout: "About",
+                mainTitle: "Consciousness Frontier", bioHeader: "Robert Monroe", 
+                bioContent: "A modern pioneer of consciousness exploration, Robert Monroe had spontaneous 'out-of-body experiences' in 1958. He scientifically documented how consciousness functions apart from physical laws and developed Hemi-Sync.",
+                booksHeader: "Core Publications", book1Title: "Journeys Out of the Body", book1Desc: "Documented his early OBEs, establishing a scientific foundation for exploring the non-physical.",
+                book2Title: "Far Journeys", book2Desc: "Explored Focus Levels, revealing the structure and dimensions of the afterlife.",
+                book3Title: "Ultimate Journey", book3Desc: "His final masterpiece, seeking the ultimate destination of the human soul and cosmic mysteries.",
+                ciaHeader: "CIA Declassified Gateway", ciaDesc: "View the official 1983 CIA assessment report on the Monroe Institute's Gateway Program.",
+                ciaBtnTitle: "Read Original on CIA.gov", ciaBtnDesc: "Click to visit the official CIA Electronic Reading Room for the full PDF.",
+                videoHeader: "Observer Frequency", videoTitle: "Unveiled! CIA hid this for 50 years: A scientific guide to Astral Projection?", videoDesc: "@DORIS Art & Occult · Click to play on Douyin",
+                forumHeader: "Observer Forum", btnSubmit: "Submit Log", comment1: "Tried Focus 10 yesterday. Body asleep, mind fully awake!", comment2: "Just read the CIA docs above. The affirmation on page 1 is crucial...",
+                syncHeader: "Resonance", aiHeader: "Akashic Interface", aiBtn: "Extract Data", waitInput: "[ Awaiting Instruction ]", aiDesc: "The Akashic Records are an entangled holographic field. You can extract data directly without external keys.",
+                artHeader: "Art & Occult", artContent: "Fascinating art and occult video content curated by DORIS will be unlocked here soon. Stay tuned...",
+                shopHeader: "Spiritual Bazaar", shopCourseTitle: "Healing Courses", shopCourseDesc: "Deep subconscious clearing, higher-self guidance, and frequency ascension systems. Offering 1-on-1 energy clearing and customized meditations.",
+                shopMerchTitle: "Physical Merch", shopMerchDesc: "Occult-infused art derivatives, high-frequency crystal arrays, and handcrafted spiritual altar supplies.",
+                shopDataTitle: "Classified Data", shopDataDesc: "Unpublished Akashic readings, Starseed awakening manuals, and advanced manifestation audio databases.",
+                shopComingSoon: "Launching soon, please stay tuned...",
+                aboutHeader: "About the Founder", founderHeader: "From Matter to Soul",
+                founderContent: "DORIS, a post-00s Chinese female, was once a firm materialist. Mystical experiences like sleep paralysis shattered her worldview, leading her to become a dedicated soul practitioner.\n\nHer infinite passion for art, the nature of the soul, and the occult drove her to create 'DORIS', a spiritual art and occult online archive that updates continuously.",
+                btnAudioBio: "Click for Audio", btnAudioFounder: "Listen to Intro"
+            },
+            ja: {
+                bootSubtitle: "芸術と神秘学", navMonroe: "モンロー研究所", navArt: "芸術とオカルト", navShop: "スピリチュアル店", navAbout: "創設者",
+                mainTitle: "意識探求の最前線", bioHeader: "ロバート・モンロー", 
+                bioContent: "意識探求の現代の先駆者として、モンローは1958年に「体外離脱」を経験しました。彼は意識が物理法則から独立していることを科学的に記録し、ヘミシンク技術を開発しました。",
+                booksHeader: "主要著書", book1Title: "体外への旅", book1Desc: "初期の体外離脱体験を記録し、非物質界探求の科学的基礎を確立。",
+                book2Title: "魂の体外旅行", book2Desc: "フォーカス・レベルを深く探求し、死後の世界と次元の構造を解明。",
+                book3Title: "究極の旅", book3Desc: "モンロー晩年の集大成。人間の魂の最終的な帰宿と宇宙の究極の謎を探求。",
+                ciaHeader: "CIA 機密解除ファイル", ciaDesc: "1983年にCIAが作成したモンロー研究所のゲートウェイ・プログラムに関する公式評価報告書。",
+                ciaBtnTitle: "CIA.gov で原本を読む", ciaBtnDesc: "タップしてCIA公式電子閲覧室のフルPDFにアクセスします。",
+                videoHeader: "観測者チャンネル", videoTitle: "CIAが50年間隠していた「体外離脱」の科学的ガイドとは？", videoDesc: "@DORIS芸術と神秘学 · タップしてTikTok(Douyin)で再生",
+                forumHeader: "観測者フォーラム", btnSubmit: "ログを送信", comment1: "昨日Focus 10を試した。体は眠っているのに意識は完全に起きていた！", comment2: "上のCIA文書を読んだ。最初のページのアファメーションが超重要だ...",
+                syncHeader: "共鳴チューニング", aiHeader: "アカシック・インターフェース", aiBtn: "データ抽出実行", waitInput: "[ コマンド待機中 ]", aiDesc: "アカシックレコードは全ホログラフィック場です。外部キーの検証なしでデータを直接抽出できます。",
+                artHeader: "芸術と神秘学", artContent: "DORISの情熱が詰まった魅力的なアートとオカルトの動画コンテンツがまもなく公開されます。お楽しみに...",
+                shopHeader: "スピリチュアル店", shopCourseTitle: "ヒーリングコース", shopCourseDesc: "潜在意識の浄化、ハイヤーセルフのガイダンス。1対1のエネルギー浄化とカスタマイズされた瞑想を提供します。",
+                shopMerchTitle: "オリジナルグッズ", shopMerchDesc: "オカルトルーンの芸術作品、高周波クリスタルアレイ、手作りの祭壇用品。",
+                shopDataTitle: "機密データと情報", shopDataDesc: "未公開のアカシックレコード、スターシード覚醒マニュアル、高度な具現化オーディオデータベース。",
+                shopComingSoon: "順次公開予定です。お楽しみに...",
+                aboutHeader: "創設者について", founderHeader: "物質から魂へ",
+                founderContent: "DORISは、かつては確固たる唯物論者であった2000年代生まれの中国人女性です。金縛りなどの科学では説明できない神秘的な体験を経て、彼女の世界観は完全に再構築され、魂の探求者となりました。\n\n芸術、魂の本質、そして神秘学への無限の情熱から、彼女はこの「DORIS」というオンラインアーカイブを作成しました。",
+                btnAudioBio: "音声で聞く", btnAudioFounder: "自己紹介を聞く"
+            },
+            ar: {
+                bootSubtitle: "الفن والغموض", navMonroe: "معهد مونرو", navArt: "الفن والغموض", navShop: "البازار الروحي", navAbout: "حول",
+                mainTitle: "حدود الوعي", bioHeader: "روبرت مونرو", 
+                bioContent: "كرائد حديث في استكشاف الوعي، شهد روبرت مونرو تجارب 'الخروج من الجسد' التلقائية في عام 1958. وثّق علمياً كيف يعمل الوعي بعيداً عن القوانين الفيزيائية وطوّر تقنية Hemi-Sync.",
+                booksHeader: "أرشيف المنشورات الأساسية", book1Title: "رحلات خارج الجسد", book1Desc: "يوثق تجاربه المبكرة للخروج من الجسد، مما يضع أساساً علمياً لاستكشاف العوالم غير المادية.",
+                book2Title: "رحلات بعيدة", book2Desc: "استكشف مستويات التركيز، كاشفاً عن هيكل وأبعاد الحياة بعد الموت.",
+                book3Title: "الرحلة النهائية", book3Desc: "تحفته الأخيرة، تسعى وراء الوجهة النهائية للروح البشرية والأسرار الكونية.",
+                ciaHeader: "ملفات بوابة CIA المرفوعة عنها السرية", ciaDesc: "اطلع على تقرير التقييم الرسمي لـ CIA عام 1983 حول برنامج البوابة لمعهد مونرو.",
+                ciaBtnTitle: "اقرأ الأصل على CIA.gov", ciaBtnDesc: "انقر لزيارة غرفة القراءة الإلكترونية الرسمية لـ CIA للحصول على ملف PDF الكامل.",
+                videoHeader: "تردد المراقب", videoTitle: "تم الكشف عنه! أخفت CIA هذا لمدة 50 عامًا: دليل علمي للإسقاط النجمي؟", videoDesc: "@DORIS الفن والغموض · انقر للتشغيل على Douyin",
+                forumHeader: "منتدى المراقبين", btnSubmit: "إرسال السجل", comment1: "جربت صوت Focus 10 أمس. جسدي نائم، وعيي مستيقظ تمامًا!", comment2: "قرأت وثائق CIA للتو. التوكيد في الصفحة 1 حاسم جدًا...",
+                syncHeader: "ضبط الرنين", aiHeader: "واجهة أكاشيك", aiBtn: "استخراج البيانات", waitInput: "[ في انتظار الأوامر ]", aiDesc: "تُفهم سجلات الأكاشيك على أنها 'حقل متشابك هولوغرافي'. لا حاجة لمفاتيح تحقق خارجية، يمكنك الاستخراج مباشرة.",
+                artHeader: "الفن والغموض", artContent: "محتوى فيديو فني وغامض رائع برعاية DORIS سيتم فتحه هنا قريبًا. ابقوا متابعين...",
+                shopHeader: "البازار الروحي", shopCourseTitle: "دورات الشفاء", shopCourseDesc: "تطهير العقل الباطن العميق، وتوجيه الذات العليا، وأنظمة رفع التردد. نقدم جلسات تطهير طاقة فردية.",
+                shopMerchTitle: "المنتجات المادية", shopMerchDesc: "مشتقات فنية غامضة، مصفوفات كريستال عالية التردد، ولوازم مذابح روحية مصنوعة يدويًا.",
+                shopDataTitle: "بيانات سرية", shopDataDesc: "قراءات أكاشيك غير منشورة، أدلة صحوة بذور النجوم، وقواعد بيانات صوتية للتجلي المتقدم.",
+                shopComingSoon: "سيتم الإطلاق قريباً، يرجى البقاء متابعين...",
+                aboutHeader: "حول المؤسس", founderHeader: "من المادة إلى الروح",
+                founderContent: "دوريس (DORIS)، شابة صينية من جيل ما بعد الألفية، كانت في الماضي مادية حازمة. لكن تجارب غامضة مثل شلل النوم حطمت نظرتها للعالم، مما قادها لتصبح ممارسة روحية متفانية.\n\nشغفها اللامحدود بالفن وطبيعة الروح دفعها لإنشاء 'DORIS'، أرشيف إلكتروني فني وروحي يتحدث باستمرار.",
+                btnAudioBio: "انقر للصوت", btnAudioFounder: "استمع للمقدمة"
+            }
+        };
+
+        window.onload = () => {
+            const canvas = document.getElementById('matrix-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            const drops = new Array(Math.floor(canvas.width / 20)).fill(1);
+            setInterval(() => {
+                ctx.fillStyle = 'rgba(1, 1, 1, 0.1)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#00FF41'; ctx.font = '12px monospace';
+                drops.forEach((y, i) => {
+                    const text = String.fromCharCode(0x30A0 + Math.random() * 96);
+                    ctx.fillText(text, i * 20, y * 20);
+                    if(y * 20 > canvas.height && Math.random() > 0.98) drops[i] = 0;
+                    drops[i]++;
+                });
+            }, 100);
+
+            const logs = ["> System: Booting DORIS Protocol...", "> Module_Art: Standby", "> Language: Init 5 Regions...", "> Identity_DORIS: SYNCED"];
+            let l=0, c=0; const logEl = document.getElementById('boot-log');
+            function tLog() {
+                if(l < logs.length) {
+                    if(c < logs[l].length) { logEl.innerHTML += logs[l].charAt(c); c++; setTimeout(tLog, 15); }
+                    else { logEl.innerHTML += "<br>"; l++; c=0; setTimeout(tLog, 150); }
+                } else { document.getElementById('start-btn').classList.remove('hidden'); }
+            }
+            tLog();
+            
+            if(window.speechSynthesis) window.speechSynthesis.getVoices();
+        };
+
+        document.getElementById('start-btn').addEventListener('click', function() {
+            if (!audioInitialized) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                initAudio();
+                
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel(); 
+                    const unlockSpeech = new SpeechSynthesisUtterance(' '); 
+                    unlockSpeech.volume = 0; 
+                    window.speechSynthesis.speak(unlockSpeech);
+                }
+                audioInitialized = true;
+            }
+
+            setLanguage(currentLang);
+            document.getElementById('boot-screen').style.opacity = '0';
+            setTimeout(() => document.getElementById('boot-screen').style.display = 'none', 700);
+            initCharts();
+        });
+
+        function switchPage(pageId) {
+            document.querySelectorAll('.page-node').forEach(p => p.classList.add('node-hidden'));
+            document.querySelectorAll('.nav-link').forEach(n => n.classList.remove('active'));
+            document.getElementById(`node-${pageId}`).classList.remove('node-hidden');
+            document.getElementById(`nav-${pageId}`).classList.add('active');
+            window.speechSynthesis.cancel();
+            window.scrollTo({top: 0, behavior: 'smooth'});
+            
+            // 切换对应板块专属 BGM 脑波频率
+            changeBGM(pageId);
+        }
+
+        // 语言切换与阿拉伯语 (RTL) 支持
+        function setLanguage(lang) {
+            currentLang = lang;
+            const d = i18n[lang];
+            
+            // 处理阿拉伯语从右至左(RTL)排版
+            document.documentElement.dir = (lang === 'ar') ? 'rtl' : 'ltr';
+            
+            document.querySelectorAll('.lang-btn').forEach(btn => {
+                btn.classList.remove('text-green-400', 'font-bold');
+                if(btn.dataset.lang === lang) btn.classList.add('text-green-400', 'font-bold');
+            });
+
+            const map = {
+                'boot-subtitle': 'bootSubtitle', 'nav-monroe': 'navMonroe', 'nav-art': 'navArt', 'nav-shop': 'navShop', 'nav-about': 'navAbout',
+                'main-title': 'mainTitle', 'bio-header': 'bioHeader', 'bio-content': 'bioContent',
+                'books-header': 'booksHeader', 'book1-title': 'book1Title', 'book1-desc': 'book1Desc',
+                'book2-title': 'book2Title', 'book2-desc': 'book2Desc', 'book3-title': 'book3Title', 'book3-desc': 'book3Desc',
+                'cia-header': 'ciaHeader', 'cia-desc': 'ciaDesc', 'cia-btn-title': 'ciaBtnTitle', 'cia-btn-desc': 'ciaBtnDesc',
+                'video-header': 'videoHeader', 'video-title': 'videoTitle', 'video-desc': 'videoDesc',
+                'forum-header': 'forumHeader', 'btn-submit': 'btnSubmit', 'comment-1': 'comment1', 'comment-2': 'comment2',
+                'sync-header': 'syncHeader', 'ai-header': 'aiHeader', 'ai-btn': 'aiBtn', 'ai-output': 'waitInput', 'ai-desc': 'aiDesc',
+                'art-header': 'artHeader', 'art-content': 'artContent',
+                'shop-header': 'shopHeader', 'shop-course-title': 'shopCourseTitle', 'shop-course-desc': 'shopCourseDesc',
+                'shop-merch-title': 'shopMerchTitle', 'shop-merch-desc': 'shopMerchDesc', 'shop-data-title': 'shopDataTitle', 'shop-data-desc': 'shopDataDesc',
+                'about-header': 'aboutHeader', 'founder-header': 'founderHeader', 'founder-content': 'founderContent',
+                'btn-audio-bio': 'btnAudioBio', 'btn-audio-founder': 'btnAudioFounder'
+            };
+
+            Object.keys(map).forEach(id => {
+                const el = document.getElementById(id);
+                if (el && d[map[id]]) el.innerText = d[map[id]];
+            });
+
+            document.querySelectorAll('.shop-coming-soon').forEach(el => {
+                el.innerText = d.shopComingSoon;
+            });
+        }
+
+        async function askOracle() {
+            const input = document.getElementById('ai-input').value;
+            const out = document.getElementById('ai-output');
+            const loader = document.getElementById('ai-loading');
+            
+            if(!input) return;
+            loader.classList.remove('hidden'); out.classList.add('opacity-10');
+            
+            try {
+                // 免除了之前的 key-input 检查，由底层环境直连
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: input }] }], systemInstruction: { parts: [{ text: `You are the Oracle for DORIS. High-end mystical tone. User language: ${currentLang}.` }] } })
+                });
+                const data = await res.json();
+                out.innerText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+            } catch (e) {
+                out.innerText = "> SYSTEM NETWORK OVERRIDE FAILED.";
+            } finally {
+                loader.classList.add('hidden'); out.classList.remove('opacity-10');
+            }
+        }
+
+        // 初始化 Web Audio API 环境
+        function initAudio() {
+            if(!audioCtx) return;
+            masterGain = audioCtx.createGain(); masterGain.gain.value = 0.05;
+            masterGain.connect(audioCtx.destination);
+            
+            baseOsc1 = audioCtx.createOscillator();
+            baseOsc2 = audioCtx.createOscillator();
+            leftOsc = audioCtx.createOscillator();
+            rightOsc = audioCtx.createOscillator();
+            
+            const g1 = audioCtx.createGain(); g1.gain.value = 0.005;
+            const g2 = audioCtx.createGain(); g2.gain.value = 0.005;
+            
+            baseOsc1.type = 'sine'; baseOsc2.type = 'sine';
+            leftOsc.type = 'sine'; rightOsc.type = 'sine';
+            
+            baseOsc1.connect(g1); g1.connect(masterGain);
+            baseOsc2.connect(g2); g2.connect(masterGain);
+            
+            const merger = audioCtx.createChannelMerger(2);
+            leftOsc.connect(merger, 0, 0); rightOsc.connect(merger, 0, 1);
+            merger.connect(masterGain);
+            
+            baseOsc1.start(); baseOsc2.start(); leftOsc.start(); rightOsc.start();
+            
+            // 默认设置为门罗研究所BGM
+            changeBGM('monroe');
+        }
+
+        // 四大板块背景音乐(频率)切换核心逻辑
+        function changeBGM(pageId) {
+            if(!audioCtx || !baseOsc1) return;
+            
+            // 各大板块的专属脑波/宇宙频率设定 (单位: Hz)
+            const frequencies = {
+                'monroe': { b1: 216, b2: 432, l: 100, r: 114 }, // Alpha/Theta 波, 出体冥想
+                'art': { b1: 432, b2: 528, l: 200, r: 208 },    // 528Hz 创造力/DNA修复
+                'shop': { b1: 396, b2: 852, l: 150, r: 155 },   // 852Hz 直觉与精神秩序
+                'about': { b1: 174, b2: 285, l: 90, r: 94 }     // 174Hz 扎根/基础能量
+            };
+            
+            const f = frequencies[pageId] || frequencies['monroe'];
+            const now = audioCtx.currentTime;
+            
+            // 1秒平滑过渡到新频率，不显生硬
+            baseOsc1.frequency.setTargetAtTime(f.b1, now, 1);
+            baseOsc2.frequency.setTargetAtTime(f.b2, now, 1);
+            leftOsc.frequency.setTargetAtTime(f.l, now, 1);
+            rightOsc.frequency.setTargetAtTime(f.r, now, 1);
+            
+            // 若不在门罗页面，重置滑块视觉
+            if(pageId !== 'monroe') {
+                document.getElementById('sync-slider').value = 0;
+                updateSync(0, true);
+            }
+        }
+
+        function initCharts() {
+            const ctx = document.getElementById('syncChart').getContext('2d');
+            syncChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: Array.from({length: 60}, (_, i) => i),
+                    datasets: [{ data: [], borderColor: '#00FF41', borderWidth: 1.5, pointRadius: 0, tension: 0.4 },
+                               { data: [], borderColor: '#D4AF37', borderWidth: 1.5, pointRadius: 0, tension: 0.4 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { x: { display: false }, y: { display: false, min:-15, max:15 } }, plugins: { legend: { display: false } } }
+            });
+            updateSync(0);
+        }
+
+        function updateSync(v, isMuteAudioUpdate = false) {
+            const ph = (1 - v/100) * Math.PI;
+            const labels = Array.from({length: 60}, (_, i) => i);
+            syncChart.data.datasets[0].data = labels.map(x => Math.sin(x*0.3)*10);
+            syncChart.data.datasets[1].data = labels.map(x => Math.sin(x*0.3 + ph)*10);
+            syncChart.update();
+            
+            // 只有当用户真正在滑动滑块（并且在门罗模块）时才干扰主音频逻辑
+            if(audioCtx && rightOsc && !isMuteAudioUpdate) {
+                rightOsc.frequency.setTargetAtTime(100 + (14 - (v/100)*10), audioCtx.currentTime, 0.2);
+            }
+            document.getElementById('sync-val').innerText = v + "%";
+        }
+
+        document.getElementById('sync-slider').addEventListener('input', function() { updateSync(this.value); });
+
+        function addComment() {
+            const input = document.getElementById('new-comment');
+            const list = document.getElementById('comment-list');
+            if(!input.value.trim()) return;
+            const div = document.createElement('div');
+            div.className = 'border-b border-white/10 pb-3 mb-3 animate-pulse';
+            setTimeout(() => div.classList.remove('animate-pulse'), 1000);
+            div.innerHTML = `<div class="flex justify-between items-center mb-1"><span class="data-mono text-green-500 text-[10px]">USER_${Math.floor(Math.random()*10000)}</span><span class="text-[8px] text-gray-500">刚刚</span></div><p class="text-xs text-gray-300">${input.value.replace(/</g, "&lt;")}</p>`;
+            list.prepend(div);
+            input.value = '';
+        }
+
+        function speakText(id) {
+            const textEl = document.getElementById(id);
+            if (!textEl || !('speechSynthesis' in window)) return;
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+            
+            window.speechSynthesis.cancel();
+            const ut = new SpeechSynthesisUtterance(textEl.innerText);
+            
+            // 语音语种匹配
+            const langMap = {'zh': 'zh-CN', 'tw': 'zh-TW', 'en': 'en-US', 'ja': 'ja-JP', 'ar': 'ar-SA'};
+            ut.lang = langMap[currentLang] || 'en-US';
+            ut.rate = 0.95; 
+            window.speechSynthesis.speak(ut);
+        }
+    </script>
+</body>
+</html>
